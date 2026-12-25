@@ -1,0 +1,18 @@
+[Unit]
+Description=AI Governance Google ADK Core Runtime (CPU-only)
+After=network.target ai-gov-opa.service ai-gov-litellm.service
+Requires=ai-gov-opa.service ai-gov-litellm.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/agent-governance-security-harness
+Environment="CUDA_VISIBLE_DEVICES="
+EnvironmentFile=%h/.config/ai-gov/adk.env
+ExecStart=%h/.venvs/adk-core/bin/uvicorn app.fast_api_app:app --host 127.0.0.1 --port 8000
+MemoryHigh=1G
+MemoryMax=2G
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

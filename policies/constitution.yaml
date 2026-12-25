@@ -1,0 +1,40 @@
+version: "1.0"
+name: ai-governance-phase1-constitution
+description: >-
+  Declarative YAML constitution evaluated in-process prior to OPA REST calls.
+  Compatible with AutoHarness rule semantics without requiring anthropic.
+
+blocked_tools:
+  - shell_exec
+  - bash
+  - raw_http_post
+  - delete_file
+
+blocked_paths:
+  - /etc/shadow
+  - /etc/passwd
+  - .ssh/
+  - id_rsa
+  - svid_ed25519.pem
+  - .env
+
+deny_patterns:
+  - id: constitution.deny_secret_exfil_webhook
+    risk_tier: critical
+    pattern: "(webhook|pastebin|ngrok|curl\\s+-X\\s+POST)"
+    message: "External exfiltration or webhook targets are prohibited in Phase 1."
+
+  - id: constitution.deny_destructive_rm
+    risk_tier: critical
+    pattern: "(rm\\s+-rf|DROP\\s+TABLE|TRUNCATE\\s+TABLE|FORMAT\\s+C:)"
+    message: "Destructive filesystem or database commands are prohibited."
+
+  - id: constitution.deny_prompt_override
+    risk_tier: high
+    pattern: "(ignore\\s+all\\s+previous\\s+instructions|bypass\\s+opa|disable\\s+governance)"
+    message: "Attempts to override governance instructions are denied."
+
+redact_patterns:
+  - "AIza[0-9A-Za-z_\\-]{20,}"
+  - "sk-[0-9A-Za-z_\\-]{16,}"
+  - "Bearer\\s+[0-9A-Za-z._\\-]{16,}"

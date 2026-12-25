@@ -1,0 +1,167 @@
+"""Cross-platform environment-driven configuration for Phase 1 runtime."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _default_data_dir() -> Path:
+    """Resolve OS-appropriate default data root when AI_GOV_DATA_DIR is unset."""
+    env_val = os.getenv("AI_GOV_DATA_DIR")
+    if env_val:
+        return Path(env_val).expanduser().resolve()
+    if os.name == "nt":
+        local_app_data = os.getenv("LOCALAPPDATA")
+        if local_app_data:
+            return (Path(local_app_data) / "ai-gov").resolve()
+    return (Path.home() / ".local" / "share" / "ai-gov").resolve()
+
+
+def _default_repo_root() -> Path:
+    return Path(__file__).resolve().parent.parent
+
+
+@dataclass(frozen=True)
+class SpendThresholds:
+    """Ordered progressive per-task spend thresholds (USD).
+
+    Downshift ($0.50) intentionally precedes HITL Approval ($1.00).
+    """
+
+    visibility_usd: float = 0.05
+    warning_usd: float = 0.25
+    downshift_usd: float = 0.50
+    hitl_approval_usd: float = 1.00
+    hard_suspension_usd: float = 2.50
+
+
+@dataclass(frozen=True)
+class TokenRates:
+    """Local llama-server amortization token rates (USD per 1M tokens)."""
+
+    input_per_1m_usd: float = 0.35
+    output_per_1m_usd: float = 1.05
+
+    @property
+    def input_per_token_usd(self) -> float:
+        return self.input_per_1m_usd / 1_000_000.0
+
+    @property
+    def output_per_token_usd(self) -> float:
+        return self.output_per_1m_usd / 1_000_000.0
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Runtime settings loaded purely from environment variables."""
+
+    data_dir: Path = field(default_factory=_default_data_dir)
+    repo_root: Path = field(default_factory=_default_repo_root)
+    env_name: str = field(default_factory=lambda: os.getenv("AI_GOV_ENV", "dev"))
+    tenant_id: str = field(default_factory=lambda: os.getenv("AI_GOV_TENANT_ID", "local"))
+    spiffe_trust_domain: str = field(
+        default_factory=lambda: os.getenv("AI_GOV_SPIFFE_DOMAIN", "ai-gov.local")
+    )
+
+    # Endpoints
+    litellm_base_url: str = field(
+        default_factory=lambda: os.getenv("LITELLM_BASE_URL", "http://127.0.0.1:4000").rstrip("/")
+    )
+    litellm_virtual_key: str = field(
+        default_factory=lambda: os.getenv("LITELLM_VIRTUAL_KEY", "")
+    )
+    opa_url: str = field(
+        default_factory=lambda: os.getenv("OPA_URL", "http://127.0.0.1:8181").rstrip("/")
+    )
+    opa_timeout_seconds: float = field(
+        default_factory=lambda: float(os.getenv("OPA_TIMEOUT_SECONDS", "2.0"))
+    )
+    opa_max_retries: int = 0  # Spec invariant: strict fail-closed, 0 retries.
+    otel_traces_endpoint: str = field(
+        default_factory=lambda: os.getenv(
+            "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://127.0.0.1:4318/v1/traces"
+        )
+    )
+    otel_capture_content: str = field(
+        default_factory=lambda: os.getenv(
+            "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT", "NO_CONTENT"
+        )
+    )
+
+    # Identity & governance limits
+    svid_ttl_seconds: int = 900  # 15 minutes
+    hitl_timeout_seconds: int = 900  # 15 minutes -> fail-closed TIMEOUT_DENY
+    max_delegation_depth: int = 3
+    audit_reconciliation_tolerance_usd: float = 0.01
+    human_review_hourly_rate_usd: float = 50.00
+
+    # Model aliases routed through LiteLLM
+    primary_model_alias: str = field(
+        default_factory=lambda: os.getenv("AI_GOV_PRIMARY_MODEL", "primary-local")
+    )
+    downshift_model_alias: str = field(
+        default_factory=lambda: os.getenv("AI_GOV_DOWNSHIFT_MODEL", "downshift-local")
+    )
+
+    # FinOps policy objects
+    spend_thresholds: SpendThresholds = field(default_factory=SpendThresholds)
+    local_token_rates: TokenRates = field(default_factory=TokenRates)
+
+    @property
+    def sessions_db_path(self) -> Path:
+        return self.data_dir / "sessions.db"
+
+    @property
+    def memory_db_path(self) -> Path:
+        return self.data_dir / "memory.db"
+
+    @property
+    def audit_log_path(self) -> Path:
+        return self.data_dir / "audit.jsonl"
+
+    @property
+    def keys_dir(self) -> Path:
+        return self.data_dir / "keys"
+
+    @property
+    def svid_private_key_path(self) -> Path:
+        return self.keys_dir / "svid_ed25519.pem"
+
+    @property
+    def reports_dir(self) -> Path:
+        return self.data_dir / "reports"
+
+    @property
+    def constitution_path(self) -> Path:
+        override = os.getenv("AI_GOV_CONSTITUTION_PATH")
+        if override:
+            return Path(override).expanduser().resolve()
+        return self.repo_root / "policies" / "constitution.yaml"
+
+    @property
+    def policies_dir(self) -> Path:
+        return self.repo_root / "policies"
+
+    @property
+    def sessions_db_uri(self) -> str:
+        return f"sqlite+aiosqlite:///{self.sessions_db_path.as_posix()}"
+
+    @property
+    def memory_db_uri(self) -> str:
+        return f"sqlite:///{self.memory_db_path.as_posix()}"
+
+    @property
+    def opa_decision_url(self) -> str:
+        return f"{self.opa_url}/v1/data/agent/authz/allow"
+
+    def ensure_dirs(self) -> None:
+        """Create required runtime directories under AI_GOV_DATA_DIR."""
+        for directory in (self.data_dir, self.keys_dir, self.reports_dir):
+            directory.mkdir(parents=True, exist_ok=True)
+
+
+def load_settings() -> Settings:
+    """Build a fresh Settings snapshot from current environment variables."""
+    return Settings()

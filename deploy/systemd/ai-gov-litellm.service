@@ -1,0 +1,16 @@
+[Unit]
+Description=AI Governance LiteLLM Proxy & FinOps Ledger (CPU-only)
+After=network.target
+
+[Service]
+Type=simple
+Environment="CUDA_VISIBLE_DEVICES="
+EnvironmentFile=%h/.config/ai-gov/litellm.env
+ExecStart=%h/.venvs/litellm-proxy/bin/litellm --config %h/.config/ai-gov/litellm_config.yaml --host 127.0.0.1 --port 4000
+MemoryHigh=1G
+MemoryMax=2G
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,35 @@
+# Secrets & local environment files
+.env
+.env.*
+*.env
+!*.env.example
+
+# Keys, certificates, runtime data & audit logs
+*.pem
+*.key
+*.db
+*.db-wal
+*.db-shm
+audit.jsonl
+reports/
+
+# Python / uv / pytest / ruff caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.venv/
+.venvs/
+dist/
+build/
+*.egg-info/
+
+# Eval artifacts & OS noise
+artifacts/
+.DS_Store
+Thumbs.db
+
+# Local scratch notes
+Antigravity model error.txt
+decisions.txt

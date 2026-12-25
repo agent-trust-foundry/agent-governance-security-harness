@@ -1,0 +1,15 @@
+[Unit]
+Description=AI Governance OPA Policy Decision Point (CPU-only)
+After=network.target
+
+[Service]
+Type=simple
+Environment="CUDA_VISIBLE_DEVICES="
+ExecStart=/usr/local/bin/opa run --server --addr 127.0.0.1:8181 %h/.config/ai-gov/policies
+MemoryHigh=1G
+MemoryMax=2G
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

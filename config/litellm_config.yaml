@@ -1,0 +1,38 @@
+# LiteLLM Proxy Configuration — Phase 1 Single Canonical FinOps Cost Ledger
+# Runs inside ~/.venvs/litellm-proxy with CUDA_VISIBLE_DEVICES="" (0 MiB VRAM).
+# Routes BOTH local llama-server and cloud Gemini API calls through 127.0.0.1:4000.
+
+model_list:
+  - model_name: primary-local
+    litellm_params:
+      model: openai/local-model
+      api_base: http://10.112.111.80:8080/v1
+      api_key: os.environ/LLAMA_SERVER_API_KEY
+    model_info:
+      input_cost_per_token: 0.00000035    # $0.35 / 1M input tokens (workstation amortization)
+      output_cost_per_token: 0.00000105   # $1.05 / 1M output tokens
+
+  - model_name: downshift-local
+    litellm_params:
+      model: openai/local-model-fast
+      api_base: http://10.112.111.80:8080/v1
+      api_key: os.environ/LLAMA_SERVER_API_KEY
+    model_info:
+      input_cost_per_token: 0.00000035    # $0.35 / 1M input tokens
+      output_cost_per_token: 0.00000105   # $1.05 / 1M output tokens
+
+  - model_name: gemini-cloud
+    litellm_params:
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GEMINI_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  store_model_in_db: false
+  database_url: os.environ/LITELLM_DATABASE_URL
+
+litellm_settings:
+  drop_params: true
+  request_timeout: 60
+  num_retries: 1
+  set_verbose: false
