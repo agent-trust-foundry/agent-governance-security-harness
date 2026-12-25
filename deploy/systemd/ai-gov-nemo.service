@@ -1,0 +1,18 @@
+[Unit]
+Description=AI Governance NVIDIA NeMo Guardrails Sidecar (CPU-only)
+After=network.target ai-gov-litellm.service
+Wants=ai-gov-litellm.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/agent-governance-security-harness
+Environment="CUDA_VISIBLE_DEVICES="
+EnvironmentFile=%h/.config/ai-gov/nemo.env
+ExecStart=%h/.venvs/nemo-guardrails/bin/nemoguardrails server --config %h/.config/ai-gov/nemo --host 127.0.0.1 --port 8081
+MemoryHigh=1G
+MemoryMax=2G
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

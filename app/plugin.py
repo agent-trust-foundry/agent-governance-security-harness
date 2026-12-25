@@ -13,6 +13,7 @@ from google.genai import types as genai_types
 
 from app.audit import HashChainedAuditLogger, canonical_args_hash
 from app.config import Settings, load_settings
+from app.context_pipeline import Wave1Pipeline
 from app.identity import (
     DelegationAttenuationError,
     IdentityError,
@@ -89,6 +90,7 @@ class GovernanceHarnessPlugin(BasePlugin):
         opa_client: OpaClient | None = None,
         allowed_root_tools: list[str] | None = None,
         agents_with_output_schema: set[str] | None = None,
+        wave1_pipeline: Wave1Pipeline | None = None,
     ) -> None:
         super().__init__(name=name)
         self.settings = settings or load_settings()
@@ -106,6 +108,7 @@ class GovernanceHarnessPlugin(BasePlugin):
         self.allowed_root_tools = list(allowed_root_tools or DEFAULT_PHASE1_TOOLS)
         # Never force tool_config.mode="ANY" on agents that declare output_schema.
         self.agents_with_output_schema = set(agents_with_output_schema or {"policy_audit_specialist"})
+        self.wave1_pipeline = wave1_pipeline or Wave1Pipeline(settings=self.settings)
 
     def _new_decision_id(self) -> str:
         return f"dec-{uuid.uuid4().hex[:16]}"
@@ -486,6 +489,42 @@ class GovernanceHarnessPlugin(BasePlugin):
                 config.max_output_tokens = min(existing_cap, obligations.max_tokens_cap)
             else:
                 config.max_output_tokens = obligations.max_tokens_cap
+
+        # Canonical Wave 1 pipeline order: ADK -> Policy -> NeMo (input) -> Headroom -> LiteLLM.
+        contents = getattr(llm_request, "contents", None)
+        if contents and (self.settings.enable_nemo_guardrails or self.settings.enable_headroom):
+            last_content = contents[-1]
+            parts = getattr(last_content, "parts", None) or []
+            body_text = "\n".join(str(getattr(p, "text", "")) for p in parts if getattr(p, "text", None))
+            immutable_prefix = str(getattr(config, "system_instruction", "") or "")
+            rail_verdict, compression = self.wave1_pipeline.run_before_model(
+                immutable_prefix=immutable_prefix,
+                body=body_text,
+            )
+            if rail_verdict is not None and not rail_verdict.allow:
+                self.audit_logger.append(
+                    trace_id=trace_id,
+                    session_id=session_id,
+                    invocation_id=invocation_id,
+                    decision_id=decision.decision_id,
+                    spiffe_id=str(state.get("spiffe_id", "unknown")),
+                    hook="before_model",
+                    agent_name=agent_name,
+                    policy_verdict="DENY",
+                    reason_code=rail_verdict.reason_code,
+                    rule_id=rail_verdict.rule_id,
+                )
+                return _text_response(
+                    f"Model call blocked by NeMo Guardrails "
+                    f"(reason_code={rail_verdict.reason_code}, rule_id={rail_verdict.rule_id})."
+                )
+            if compression is not None:
+                state["prefix_hash"] = compression.prefix_hash
+                if compression.ccr_ref_id is not None:
+                    state["last_ccr_ref_id"] = compression.ccr_ref_id
+                last_content.parts = [genai_types.Part(text=compression.compressed_body)]
+            elif rail_verdict is not None and rail_verdict.was_redacted:
+                last_content.parts = [genai_types.Part(text=rail_verdict.redacted_text)]
         return None
 
     # 4. after_model_callback
@@ -538,7 +577,7 @@ class GovernanceHarnessPlugin(BasePlugin):
             cost_usd=incremental_cost,
         )
 
-        # Redact accidental secret-like text emitted by the model.
+        # Redact accidental secret-like text emitted by the model (+ Wave 1 NeMo output rail).
         content = getattr(llm_response, "content", None)
         parts = getattr(content, "parts", None) or []
         changed = False
@@ -546,7 +585,29 @@ class GovernanceHarnessPlugin(BasePlugin):
         for part in parts:
             text = getattr(part, "text", None)
             if isinstance(text, str):
-                cleaned = self.constitution.redact_text(text)
+                cleaned = text
+                if self.settings.enable_nemo_guardrails:
+                    rail_verdict = self.wave1_pipeline.run_after_model(text=cleaned)
+                    if rail_verdict is not None and not rail_verdict.allow:
+                        self.audit_logger.append(
+                            trace_id=trace_id,
+                            session_id=session_id,
+                            invocation_id=invocation_id,
+                            decision_id=self._new_decision_id(),
+                            spiffe_id=str(state.get("spiffe_id", "unknown")),
+                            hook="after_model",
+                            agent_name=agent_name,
+                            policy_verdict="DENY",
+                            reason_code=rail_verdict.reason_code,
+                            rule_id=rail_verdict.rule_id,
+                        )
+                        return _text_response(
+                            f"Model output blocked by NeMo Guardrails "
+                            f"(reason_code={rail_verdict.reason_code})."
+                        )
+                    if rail_verdict is not None and rail_verdict.was_redacted:
+                        cleaned = rail_verdict.redacted_text
+                cleaned = self.constitution.redact_text(cleaned)
                 if cleaned != text:
                     changed = True
                     new_parts.append(genai_types.Part(text=cleaned))
@@ -634,8 +695,28 @@ class GovernanceHarnessPlugin(BasePlugin):
         tool_name = str(getattr(tool, "name", None) or getattr(tool, "__name__", "unknown_tool"))
         agent_name = str(getattr(tool_context, "agent_name", "policy_audit_specialist"))
 
-        sanitized = self.constitution.redact_mapping(result) if isinstance(result, dict) else result
-        was_redacted = sanitized != result
+        processed_result = result
+        wave1_changed = False
+        wave1_blocked_reason: str | None = None
+        if isinstance(result, dict) and (
+            self.settings.enable_nemo_guardrails or self.settings.enable_context_mode
+        ):
+            rail_verdict, updated = self.wave1_pipeline.run_after_tool(
+                session_id=session_id,
+                tool_name=tool_name,
+                result=result,
+            )
+            if rail_verdict is not None and not rail_verdict.allow:
+                wave1_blocked_reason = rail_verdict.reason_code
+            wave1_changed = updated != result
+            processed_result = updated
+
+        sanitized = (
+            self.constitution.redact_mapping(processed_result)
+            if isinstance(processed_result, dict)
+            else processed_result
+        )
+        was_redacted = sanitized != processed_result
         self.audit_logger.append(
             trace_id=trace_id,
             session_id=session_id,
@@ -645,11 +726,27 @@ class GovernanceHarnessPlugin(BasePlugin):
             hook="after_tool",
             agent_name=agent_name,
             tool_name=tool_name,
-            policy_verdict="ALLOW",
-            reason_code="TOOL_OUTPUT_REDACTED" if was_redacted else "TOOL_COMPLETED",
-            rule_id="output.secret_scrubber" if was_redacted else "telemetry.tool_completed",
+            policy_verdict="DENY" if wave1_blocked_reason else "ALLOW",
+            reason_code=(
+                wave1_blocked_reason
+                if wave1_blocked_reason
+                else "TOOL_OUTPUT_REDACTED"
+                if was_redacted
+                else "TOOL_OUTPUT_OFFLOADED"
+                if wave1_changed and isinstance(sanitized, dict) and sanitized.get("offloaded")
+                else "TOOL_COMPLETED"
+            ),
+            rule_id=(
+                "nemo.tool_return_block"
+                if wave1_blocked_reason
+                else "output.secret_scrubber"
+                if was_redacted
+                else "context_mode.fts5_offload"
+                if wave1_changed and isinstance(sanitized, dict) and sanitized.get("offloaded")
+                else "telemetry.tool_completed"
+            ),
         )
-        return sanitized if was_redacted else None
+        return sanitized if (was_redacted or wave1_changed) else None
 
     # 7. on_model_error_callback
     async def on_model_error_callback(
