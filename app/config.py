@@ -109,6 +109,39 @@ class Settings:
     spend_thresholds: SpendThresholds = field(default_factory=SpendThresholds)
     local_token_rates: TokenRates = field(default_factory=TokenRates)
 
+    # Phase 2 Wave 2: OpenShell sandbox & BlueField-4 Sentry DPU
+    # ENABLE_SENTRY_DPU: "true" forces on, "false" forces off, "auto" (default) enables
+    # only when a BlueField-4 DPU is detected. Invalid values degrade safely to "auto".
+    enable_sentry_dpu: str = field(
+        default_factory=lambda: os.getenv("ENABLE_SENTRY_DPU", "auto").strip().lower()
+    )
+    openshell_policy_path: str = field(
+        default_factory=lambda: os.getenv("OPENSHELL_POLICY_PATH", "deploy/openshell/policy.yaml")
+    )
+    sandbox_backend: str = field(
+        default_factory=lambda: os.getenv("OPENSHELL_BACKEND", "auto").strip().lower()
+    )
+    sandbox_default_timeout_seconds: float = field(
+        default_factory=lambda: float(os.getenv("SANDBOX_TIMEOUT_SECONDS", "30"))
+    )
+
+    # Phase 2 Wave 2: Agent registry pinning (schema/tool SHA-256 verification)
+    agent_registry_url: str = field(
+        default_factory=lambda: os.getenv("AGENT_REGISTRY_URL", "http://127.0.0.1:8080").rstrip("/")
+    )
+    agent_registry_manifest_path: str = field(
+        default_factory=lambda: os.getenv(
+            "AGENT_REGISTRY_MANIFEST_PATH", "deploy/registry/manifest.yaml"
+        )
+    )
+    registry_enforce_hashes: bool = field(
+        default_factory=lambda: os.getenv("REGISTRY_ENFORCE_HASHES", "true").strip().lower()
+        in ("true", "1", "yes", "on")
+    )
+    registry_timeout_seconds: float = field(
+        default_factory=lambda: float(os.getenv("REGISTRY_TIMEOUT_SECONDS", "3.0"))
+    )
+
     @property
     def sessions_db_path(self) -> Path:
         return self.data_dir / "sessions.db"
@@ -155,6 +188,28 @@ class Settings:
     @property
     def opa_decision_url(self) -> str:
         return f"{self.opa_url}/v1/data/agent/authz/allow"
+
+    @property
+    def sentry_mode(self) -> str:
+        """Normalized ENABLE_SENTRY_DPU mode: 'true' | 'false' | 'auto' (safe default)."""
+        value = (self.enable_sentry_dpu or "").strip().lower()
+        return value if value in ("true", "false", "auto") else "auto"
+
+    @property
+    def openshell_policy_full_path(self) -> Path:
+        """Absolute path to the OpenShell sandbox policy bundle."""
+        candidate = Path(self.openshell_policy_path).expanduser()
+        if not candidate.is_absolute():
+            candidate = self.repo_root / candidate
+        return candidate
+
+    @property
+    def registry_manifest_full_path(self) -> Path:
+        """Absolute path to the pinned agent/tool registry manifest."""
+        candidate = Path(self.agent_registry_manifest_path).expanduser()
+        if not candidate.is_absolute():
+            candidate = self.repo_root / candidate
+        return candidate
 
     def ensure_dirs(self) -> None:
         """Create required runtime directories under AI_GOV_DATA_DIR."""
