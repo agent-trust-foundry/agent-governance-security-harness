@@ -676,7 +676,12 @@ class SdlcDeliveryPipeline:
             # key object never reaches the wire: audit deltas mask keys whose
             # names match the harness sensitive-key markers.
             shared_state["packaging_private_key"] = Ed25519PrivateKey.generate()
-        artifacts: dict[str, Any] = {"spec": str(request.get("spec") or "")}
+        # ``files`` seeds FORGE's change plan (path -> content); ``_patch_preview``
+        # and the apply_diff gate see it before anything is written to a worktree.
+        artifacts: dict[str, Any] = {
+            "spec": str(request.get("spec") or ""),
+            **({"files": dict(request.get("files") or {})} if "files" in request else {}),
+        }
         outcomes: list[dict[str, Any]] = []
         spent = float(request.get("initial_spent_usd") or 0.0)
         revisions = 0
