@@ -90,6 +90,18 @@ class Settings:
         )
     )
 
+    # SPIRE Workload API (Phase 2 Wave 3 — drop-in, disabled unless ENABLE_SPIRE=1)
+    enable_spire: bool = field(
+        default_factory=lambda: os.getenv("ENABLE_SPIRE", "0").strip().lower()
+        in {"1", "true", "yes", "on"}
+    )
+    spiffe_endpoint_socket: str = field(
+        default_factory=lambda: os.getenv("SPIFFE_ENDPOINT_SOCKET", "").strip()
+    )
+    spire_jwt_audience: str = field(
+        default_factory=lambda: os.getenv("SPIRE_JWT_AUDIENCE", "ai-gov")
+    )
+
     # Identity & governance limits
     svid_ttl_seconds: int = 900  # 15 minutes
     hitl_timeout_seconds: int = 900  # 15 minutes -> fail-closed TIMEOUT_DENY
@@ -128,6 +140,14 @@ class Settings:
     @property
     def svid_private_key_path(self) -> Path:
         return self.keys_dir / "svid_ed25519.pem"
+
+    @property
+    def audit_attestation_key_path(self) -> Path:
+        return self.keys_dir / "audit_attestation_ed25519.pem"
+
+    @property
+    def litellm_ledger_export_path(self) -> Path:
+        return self.data_dir / "litellm_spend_logs.json"
 
     @property
     def reports_dir(self) -> Path:
