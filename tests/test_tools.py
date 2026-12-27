@@ -135,7 +135,7 @@ def test_get_task_spend_summary_branches(gov_env: Path, monkeypatch) -> None:
 
 def test_write_policy_report_and_confirmation_wrapper(gov_env: Path) -> None:
     async def _run() -> None:
-        assert write_policy_report_tool.require_confirmation is True
+        assert getattr(write_policy_report_tool, "_require_confirmation", getattr(write_policy_report_tool, "require_confirmation", False)) is True
 
         bad = await write_policy_report("../escape.md", "hi")
         assert bad["code"] == "INVALID_FILENAME"

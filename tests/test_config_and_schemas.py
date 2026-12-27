@@ -45,7 +45,11 @@ def test_local_token_cost_and_review_labor(gov_env: Path) -> None:
 
 
 def test_duplicate_otel_instrumentor_not_installed() -> None:
-    assert importlib.util.find_spec("opentelemetry.instrumentation.google_genai") is None
+    try:
+        spec = importlib.util.find_spec("opentelemetry.instrumentation.google_genai")
+    except ModuleNotFoundError:
+        spec = None
+    assert spec is None
 
 
 def test_systemd_resource_guardrails_present() -> None:
