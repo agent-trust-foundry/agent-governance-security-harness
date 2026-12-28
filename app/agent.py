@@ -49,6 +49,7 @@ def create_policy_audit_specialist(settings: Settings | None = None) -> LlmAgent
         name="policy_audit_specialist",
         model=_build_litellm_model(cfg),
         mode="task",
+        max_llm_calls=6,
         output_schema=AuditReport,
         output_key="audit_report",
         description="Audits policy/config files, hash-chained audit logs, and task spend.",
@@ -142,11 +143,9 @@ def create_governance_orchestrator(settings: Settings | None = None) -> Workflow
         name="governance_orchestrator",
         edges=[
             (START, ingest_and_validate),
-            (ingest_and_validate, specialist, "audit"),
-            (ingest_and_validate, format_final_report, "done"),
+            (ingest_and_validate, {"audit": specialist, "done": format_final_report}),
             (specialist, spend_gate),
-            (spend_gate, format_final_report, "report"),
-            (spend_gate, format_final_report, "done"),
+            (spend_gate, {"report": format_final_report, "done": format_final_report}),
         ],
         rerun_on_resume=True,
     )
