@@ -12,6 +12,13 @@
 *.db-shm
 audit.jsonl
 reports/
+# Driver scratch space (sandbox workspaces + red-team temp work roots under repo root).
+work/
+# Exceptions: benchmark artifacts that must be committable as evidence.
+# Public half of the persistent benchmark seal key (private half stays out).
+!keys/benchmark-seal.pub.pem
+# Per-run audit logs / samples inside the committed results tree.
+!results/**/*.jsonl
 
 # Python / uv / pytest / ruff caches
 __pycache__/
