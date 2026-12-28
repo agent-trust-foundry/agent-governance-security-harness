@@ -309,7 +309,16 @@ def test_pipeline_run_budget_hard_cap_two_fifty(gov_env: Path) -> None:
     assert report2["total_spend_usd"] <= SDLC_RUN_BUDGET_CAP_USD
 
 
-def test_create_sdlc_delivery_squad_raises_clearly_without_real_adk(gov_env: Path) -> None:
+def test_create_sdlc_delivery_squad_raises_clearly_without_real_adk(
+    gov_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.sdlc_squad as squad_mod
+
+    if squad_mod._HAS_ADK_WORKFLOW:
+        wf = create_sdlc_delivery_squad()
+        assert wf is not None
+
+    monkeypatch.setattr(squad_mod, "_HAS_ADK_WORKFLOW", False)
     with pytest.raises(RuntimeError, match="google-adk"):
         create_sdlc_delivery_squad()
 

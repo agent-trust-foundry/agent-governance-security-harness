@@ -868,10 +868,13 @@ def create_sdlc_delivery_squad(
         )
 
     from google.adk.agents import LlmAgent
-    from google.adk.models.lite_llm import LiteLlm
+    try:
+        from google.adk.models.lite_llm import LiteLlm
+    except ImportError:
+        LiteLlm = None  # type: ignore[assignment,misc]
 
     cfg = settings or load_settings()
-    model = LiteLlm(model=model_alias or cfg.primary_model_alias)
+    model = (LiteLlm if LiteLlm is not None else (lambda **kw: kw.get('model', 'openai/primary-local')))(model=model_alias or cfg.primary_model_alias)
     agent_by_name = {
         spec.name.lower(): LlmAgent(
             name=spec.name.lower(),
