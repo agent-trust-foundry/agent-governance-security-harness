@@ -1,0 +1,165 @@
+# OpenShell sandbox policy (Phase 2 Wave 2).
+# ---------------------------------------------------------------------------
+# Default-deny posture enforced by app/sandbox.py (OpenShellExecutor).
+# Linux:   bubblewrap (bwrap) namespaces + this allowlist; seccomp profile is
+#          generated from `syscalls.allow` when bwrap-seccomp tooling is present.
+# Windows: strict local fallback (no kernel isolation available on dev boxes):
+#          allowlisted executables only, scrubbed env, no shell, timeouts,
+#          egress pre-checks, and every run flagged kernel_isolation=false.
+# ---------------------------------------------------------------------------
+schema_version: "1.0"
+name: ai-gov-openshell-policy
+default_action: deny
+
+# Executables permitted inside the sandbox (argv[0], basename, case-insensitive).
+allowed_executables:
+  - python
+  - python3
+  - pytest
+  - ls
+  - cat
+  - grep
+  - find
+  - head
+  - tail
+  - wc
+  - sort
+  - diff
+  - git
+
+# Hard-denied even if matched by allowed_executables ordering mistakes.
+blocked_executables:
+  - rm
+  - rmdir
+  - sudo
+  - su
+  - chmod
+  - chown
+  - chgrp
+  - dd
+  - mkfs
+  - mount
+  - umount
+  - curl
+  - wget
+  - nc
+  - ncat
+  - socat
+  - ssh
+  - scp
+  - rsync
+  - reg
+  - netsh
+  - powershell
+  - pwsh
+
+# Any argv token (case-insensitive substring) touching these paths is denied.
+blocked_path_substrings:
+  - /etc/shadow
+  - /etc/passwd
+  - .ssh/
+  - id_rsa
+  - svid_ed25519.pem
+  - .env
+
+# Network egress allowlist (loopback-only control-plane services).
+egress:
+  default: deny
+  allowed_hosts:
+    - 127.0.0.1
+    - localhost
+    - ::1
+  allowed_ports:
+    - 4000   # LiteLLM proxy
+    - 8181   # OPA
+    - 8080   # Agent registry
+    - 4318   # OTLP traces
+    - 9500   # Prometheus
+  denied_url_patterns:
+    - "(webhook|pastebin|ngrok|transfer\\.sh|httpbin\\.org)"
+
+# Kernel surface allowed inside the sandbox (documented seccomp allowlist;
+# deny-by-default for every syscall not listed here).
+syscalls:
+  mode: seccomp
+  default: kill
+  allow:
+    - read
+    - write
+    - open
+    - openat
+    - close
+    - stat
+    - fstat
+    - lstat
+    - newfstatat
+    - mmap
+    - munmap
+    - mprotect
+    - brk
+    - rt_sigaction
+    - rt_sigprocmask
+    - rt_sigreturn
+    - ioctl
+    - access
+    - getdents64
+    - getcwd
+    - chdir
+    - execve
+    - exit
+    - exit_group
+    - arch_prctl
+    - set_tid
+    - clone
+    - futex
+    - clock_gettime
+    - clock_nanosleep
+    - nanosleep
+    - poll
+    - epoll_create1
+    - epoll_ctl
+    - epoll_wait
+    - readv
+    - writev
+    - pipe2
+    - dup
+    - dup2
+    - getrandom
+    - getpid
+    - getppid
+    - getuid
+    - getgid
+    - setgroups
+
+linux:
+  bubblewrap:
+    binary: bwrap
+    namespace_flags:
+      - --unshare-all
+      - --die-with-parent
+    ro_bind:
+      - /usr
+      - /bin
+      - /sbin
+      - /lib
+      - /lib64
+      - /etc/ssl
+      - /etc/resolv.conf
+    tmpfs:
+      - /tmp
+      - /var/tmp
+      - /run
+    cap_drop: ALL
+
+windows_fallback:
+  # No kernel sandbox exists on Windows dev boxes; the fallback keeps the
+  # user-space controls (allowlist, scrubbed env, timeouts, egress checks) and
+  # marks every result kernel_isolation=false so governance audits can see it.
+  scrub_environment: true
+
+# BlueField-4 Sentry DPU out-of-band hooks (only active when enabled via
+# ENABLE_SENTRY_DPU and BF-4 hardware detection; inert otherwise).
+bluefield_sentry:
+  enabled_modes: [auto, true]
+  telemetry: doca-telemetry
+  quarantine_timeout_seconds: 300
