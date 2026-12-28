@@ -850,6 +850,14 @@ _SDLIC_ROLE_INSTRUCTIONS: dict[str, str] = {
 }
 
 
+_SDLC_ROLE_INSTRUCTIONS: dict[str, str] = {
+    "NEXUS": "You are NEXUS, the SDLC architect and Definition-of-Readiness gate. Validate requirements and scope before coding.",
+    "FORGE": "You are FORGE, the isolated-worktree implementation engineer. Produce clean, minimal, policy-compliant code diffs.",
+    "SENTINEL": "You are SENTINEL, the security and compliance reviewer. Reject leaked secrets, unsafe commands, or policy violations.",
+    "VESSEL": "You are VESSEL, the release packager. Assemble verifiable release artifacts and DSSE attestations.",
+    "LORE": "You are LORE, the runbook and operational memory curator. Record concise architecture and recovery documentation.",
+}
+
 def create_sdlc_delivery_squad(
     settings: Settings | None = None,
     *,
