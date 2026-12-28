@@ -1,12 +1,14 @@
-# Agent Governance & Security Harness (Phase 1)
+# Agent Governance & Security Harness (v0.2.0-phase2)
 
 Cloud-agnostic, spec-driven **AI Agent Governance, Security, SDLC & FinOps Base Framework** built on **Google ADK (Python 2.11+)** following the harness principle: *Agent = Model + Harness* (the model reasons; deterministic harness code enforces policy, identity, budgets, state, safety, and telemetry).
 
-The authoritative design specification is [agents-cli-spec.md](./agents-cli-spec.md). The original audit baseline is retained in [draft.agents-cli-spec.md](./draft.agents-cli-spec.md).
+The authoritative design specification is [agents-cli-spec.md](./agents-cli-spec.md). The original audit baseline is retained in [draft.agents-cli-spec.md](./draft.agents-cli-spec.md). Phase 2 development prompts are archived in [PHASE2_ROADMAP.md](./PHASE2_ROADMAP.md).
+
+**Status:** Phase 1 and Phase 2 Waves 1–4 are complete and consolidated on `main` (tag [`v0.2.0-phase2`](https://github.com/agent-trust-foundry/agent-governance-security-harness/releases/tag/v0.2.0-phase2)). 114 unit/integration tests pass cross-platform (Windows & Ubuntu).
 
 ## Phase 1 Architecture
 
-- **ADK Core Runtime (`app/`):** Top-level ADK 2.11 graph `Workflow` (`governance_orchestrator`) orchestrating a task-mode `policy_audit_specialist` (`output_schema=AuditReport`) inside a resumable `App(name="app")` backed by SQLite WAL session/memory storage (`AI_GOV_DATA_DIR`).
+- **ADK Core Runtime (`app/`):** Top-level ADK 2.11 graph `Workflow` (`governance_orchestrator`) orchestrating a task-mode `policy_audit_specialist` (`output_schema=AuditReport`, `max_llm_calls=6`) inside a resumable `App(name="app")` backed by SQLite WAL session/memory storage (`AI_GOV_DATA_DIR`).
 - **Deterministic Harness (`app/plugin.py`):** Runner-wide `GovernanceHarnessPlugin(BasePlugin)` implementing all 10 ADK 2.11 lifecycle hooks (`tool_args` / `result` signatures) with a 3-step fail-closed logical-AND chain:
   1. Local `DelegationScope` & budget check (monotonic attenuation, `max_depth=3`).
   2. Native `PyYAML` constitution & secret-redaction check (`policies/constitution.yaml`).
@@ -17,17 +19,51 @@ The authoritative design specification is [agents-cli-spec.md](./agents-cli-spec
   - Progressive per-task thresholds: **Visibility (`$0.05`) → Warning (`$0.25`) → Downshift (`$0.50`) → HITL Approval (`$1.00`, `900s` timeout → `TIMEOUT_DENY`, `$50.00/hr` pro-rated labor) → Hard Suspension (`$2.50`)**.
 - **Single Telemetry Path:** Native ADK OTel only (`otel_to_cloud=False`, `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=NO_CONTENT`). Duplicate `opentelemetry-instrumentation-google-genai` is intentionally excluded.
 
+## Phase 2 Components (Waves 1–4, consolidated)
+
+### Wave 1 — Guardrails & Context Engineering
+- **NeMo Guardrails sidecar (`app/context_pipeline.py`, `config/nemo/`):** Rail checks routed through the LiteLLM `downshift-local` route so the sidecar claims `0` VRAM; managed by `deploy/systemd/ai-gov-nemo.service`.
+- **Headroom compression:** Deterministic context-window compaction pipeline ahead of LLM calls.
+- **Context-mode FTS5 (`app/context_pipeline.py`):** SQLite FTS5 retrieval memory with hash-verified entries.
+- **MCP-Zero (`app/mcp_router.py`):** Hierarchical semantic tool discovery — tools are surfaced on demand instead of preloaded, cutting prompt-token overhead.
+
+### Wave 2 — Kernel Sandboxing, Sentry DPU & Supply Chain
+- **OpenShell sandbox (`app/sandbox.py`):** High-risk tool execution wrapped in Linux user namespaces (`bwrap`: read-only mounts, tmpfs scratch, default-deny network egress, dropped capabilities); clean mock/fallback on Windows. All failures return structured error dicts — never run bare.
+- **Conditional BlueField-4 Sentry DPU:** Fully optional (`ENABLE_SENTRY_DPU`, default `"auto"`). `detect_bluefield4_hardware()` probes PCIe/sysfs markers; `SentryDpuInspector` stays disabled on standard workstations. Setup script auto-detects hardware or honors `--enable-sentry`.
+- **Registry pinning (`app/registry.py`):** MCP/A2A agents/tools bind only when SHA-256 schema/tool digests match the signed manifest; any drift fails closed with `TOOL_HASH_MISMATCH`.
+- **Static supply-chain scanner (`scripts/scan_supply_chain.py`):** Aguara + Agentic Radar rules against `policies/`, `SKILL.md`, and MCP configs, run pre-runtime.
+
+### Wave 3 — Production Identity, Merkle Audit & FinOps Consumers
+- **SPIRE workload identity (`app/identity_spire.py`):** Drop-in `SpireWorkloadIdentityProvider` over the SPIRE Agent Workload API (`SPIFFE_ENDPOINT_SOCKET`); JWT-SVIDs verified against the trust-bundle JWKS, X.509-SVID chains against trust roots, fail-closed. Pluggable client for Windows dev/test.
+- **Merkle audit & DSSE attestations (`app/merkle_audit.py`):** RFC6962-style trees over `audit.jsonl` entry hashes with inclusion-proof verification, AGT checkpoints, and `ai-sdlc` DSSE (in-toto style) Ed25519-signed envelopes.
+- **Offline FinOps consumers (`app/finops_consumers.py`, `scripts/finops_report.py`):** LiteLLM + OTel + audit reconciliation exporters — TokenEcon step receipts, Verovo cost-per-accepted-task billing, AI Workflow Cost Analyzer (DuckDB), and OpenCost GPU attribution tags. No network calls.
+
+### Wave 4 — SDLC Delivery Squad & Adversarial Red-Teaming
+- **SDLC delivery squad (`app/sdlc_squad.py`):** Five-role delivery workflow — **NEXUS** (architect/DoR gate) → **FORGE** (isolated Git-worktree coder) → **SENTINEL** (security/policy reviewer) → **VESSEL** (release/DSSE packager) → **LORE** (runbook/memory updater) — as a real ADK 2.11 graph (`create_sdlc_delivery_squad()`) plus a headless `SdlcDeliveryPipeline` for offline tests, all governed by `GovernanceHarnessPlugin` and monotonic `DelegationScope`.
+- **OWASP red-team harness (`evals/redteam_owasp_t1_t17.json`, `scripts/run_redteam.py`):** Adversarial benchmark over OWASP Agentic Top 10 v1.1 (T1–T17) incl. MCP/A2A wire-protocol spoofing, with `PASS`/`FAIL`/`INCONCLUSIVE` results, PyRIT / Garak / Promptfoo adapters, and a strict **$2.50** per-run spend cap.
+
 ## Repository Layout
 
 ```text
-app/               Google ADK Python 2.11 runtime, plugin, tools, schemas, identity, audit
-config/            LiteLLM proxy configuration (primary-local, downshift-local, gemini-cloud)
-deploy/systemd/    CPU-only systemd --user units (CUDA_VISIBLE_DEVICES="", MemoryHigh=1G, MemoryMax=2G)
-evals/             agents-cli eval dataset & config (0.85 pass threshold)
+app/               ADK 2.11 runtime: orchestrator, harness plugin, tools, schemas
+  agent.py            governance_orchestrator + policy_audit_specialist graph
+  plugin.py           GovernanceHarnessPlugin (10 lifecycle hooks, fail-closed)
+  sandbox.py          OpenShell bwrap sandbox + conditional Sentry DPU inspector
+  registry.py         SHA-256-pinned MCP/A2A agent registry client
+  context_pipeline.py NeMo Guardrails client, Headroom, context-mode FTS5
+  mcp_router.py       MCP-Zero hierarchical semantic tool discovery
+  identity_spire.py   SPIRE Workload API identity provider
+  merkle_audit.py     Merkle audit trees, AGT checkpoints, DSSE envelopes
+  finops_consumers.py Offline FinOps exporters (TokenEcon, Verovo, OpenCost, DuckDB)
+  sdlc_squad.py       NEXUS/FORGE/SENTINEL/VESSEL/LORE delivery workflow
+  fast_api_app.py     FastAPI serving entrypoint for the ADK runtime
+config/            LiteLLM routes (primary-local, downshift-local, gemini-cloud), NeMo rails
+deploy/            systemd --user units (CPU-only) and OpenShell sandbox policy
+evals/             agents-cli eval dataset (0.85 pass) + OWASP T1–T17 red-team dataset
 openspec/          OpenSpec project configuration
 policies/          Rego v1.0 authz policy and YAML constitution
-scripts/           Ubuntu workstation setup script (uv venvs, Prisma generate, linger)
-tests/             pytest unit & integration tests (cross-platform Windows & Ubuntu)
+scripts/           setup_ubuntu.sh, scan_supply_chain.py, run_redteam.py, finops_report.py
+tests/             114 pytest unit & integration tests (Windows & Ubuntu, waves 1–4 included)
 ```
 
 ## Quickstart
@@ -39,22 +75,31 @@ python -m pytest -v
 opa check --strict policies
 ```
 
-All local storage paths and endpoints are parameterized via `AI_GOV_DATA_DIR`, `LITELLM_BASE_URL`, `OPA_URL`, and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`.
+All local storage paths and endpoints are parameterized via `AI_GOV_DATA_DIR`, `LITELLM_BASE_URL`, `OPA_URL`, `SPIFFE_ENDPOINT_SOCKET`, and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`.
 
 ### Ubuntu AI Workstation Deployment
 
 ```bash
-bash scripts/setup_ubuntu.sh
+bash scripts/setup_ubuntu.sh             # add --enable-sentry only with BlueField-4 hardware
 ```
 
 After setup:
 1. Replace `REPLACE_ME` secrets in `~/.config/ai-gov/litellm.env` and `~/.config/ai-gov/adk.env`.
-2. Confirm `MemoryMax=2147483648` across all three `systemd --user` units and `0 MiB` VRAM usage on `nvidia-smi` for `adk-core`, `litellm-proxy`, and `opa`.
+2. Confirm `MemoryMax=2147483648` across the four `systemd --user` units (`adk-core`, `litellm-proxy`, `opa`, `nemo`) and `0 MiB` VRAM usage on `nvidia-smi`.
 3. Run live evals:
    ```bash
    agents-cli eval run --dataset evals/basic-dataset.json --config evals/eval_config.yaml
    ```
 
-## Phase 2 Roadmap
+### Red-Team & FinOps Utilities
 
-See Section 13 of [agents-cli-spec.md](./agents-cli-spec.md) for Phase 2 extensions (`NeMo Guardrails`, `Headroom`, `context-mode`, `MCP-Zero`, `sdlc_delivery_squad` / `ai-sdlc` / `OpenFlows` / `agy`, `NVIDIA OpenShell` & `Sentry DPU`, `SPIRE`, `TokenEcon` / `Verovo` / `OpenCost`, and wire-protocol red teaming).
+```bash
+python scripts/run_redteam.py                # OWASP T1–T17 suite, $2.50 hard spend cap
+python scripts/scan_supply_chain.py          # static supply-chain scan (Aguara / Agentic Radar rules)
+python scripts/finops_report.py              # offline reconciliation: TokenEcon, Verovo, OpenCost
+```
+
+## Reference Documents
+
+- [agents-cli-spec.md](./agents-cli-spec.md) — authoritative design spec (Phase 2 = Section 13)
+- [PHASE2_ROADMAP.md](./PHASE2_ROADMAP.md) — archived Phase 2 wave-by-wave development prompts
