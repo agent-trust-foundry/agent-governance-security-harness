@@ -10,6 +10,8 @@ AI_GOV_DATA_DIR="${AI_GOV_DATA_DIR:-${HOME}/.local/share/ai-gov}"
 SYSTEMD_USER_DIR="${HOME}/.config/systemd/user"
 VENV_ADK="${HOME}/.venvs/adk-core"
 VENV_LITELLM="${HOME}/.venvs/litellm-proxy"
+VENV_NEMO="${HOME}/.venvs/nemo-guardrails"
+ENABLE_WAVE1="${1:-}"
 
 echo "[1/7] Checking prerequisites (uv, opa, python3.14)..."
 if ! command -v uv >/dev/null 2>&1; then
@@ -41,6 +43,20 @@ uv pip install --python "${VENV_LITELLM}/bin/python" "litellm[proxy]"
 SCHEMA_PATH="$("${VENV_LITELLM}/bin/python" -c "import litellm, pathlib; print(pathlib.Path(litellm.__file__).parent / 'proxy' / 'schema.prisma')")"
 "${VENV_LITELLM}/bin/prisma" generate --schema "${SCHEMA_PATH}"
 
+if [ "${ENABLE_WAVE1}" = "--wave1" ]; then
+  echo "[3b/7] Installing Phase 2 Wave 1 NeMo Guardrails sidecar (CPU-only)..."
+  mkdir -p "${AI_GOV_CONFIG_DIR}/nemo"
+  cp -r "${REPO_ROOT}/config/nemo/." "${AI_GOV_CONFIG_DIR}/nemo/"
+  uv venv --python 3.12 "${VENV_NEMO}"
+  uv pip install --python "${VENV_NEMO}/bin/python" "nemoguardrails"
+  if [ ! -f "${AI_GOV_CONFIG_DIR}/nemo.env" ]; then
+    cat > "${AI_GOV_CONFIG_DIR}/nemo.env" <<EOF
+LITELLM_VIRTUAL_KEY=sk-virtual-REPLACE_ME
+EOF
+    chmod 600 "${AI_GOV_CONFIG_DIR}/nemo.env"
+  fi
+fi
+
 echo "[4/7] Creating default env files (if missing)..."
 if [ ! -f "${AI_GOV_CONFIG_DIR}/litellm.env" ]; then
   cat > "${AI_GOV_CONFIG_DIR}/litellm.env" <<EOF
@@ -62,6 +78,10 @@ OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:4318/v1/traces
 OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=NO_CONTENT
 ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false
 ADK_EXPERIMENTAL_TELEMETRY_FEATURES=token_usage,workflow
+ENABLE_NEMO_GUARDRAILS=$([ "${ENABLE_WAVE1}" = "--wave1" ] && echo true || echo false)
+ENABLE_HEADROOM=$([ "${ENABLE_WAVE1}" = "--wave1" ] && echo true || echo false)
+ENABLE_CONTEXT_MODE=$([ "${ENABLE_WAVE1}" = "--wave1" ] && echo true || echo false)
+NEMO_BASE_URL=http://127.0.0.1:8081
 EOF
   chmod 600 "${AI_GOV_CONFIG_DIR}/adk.env"
 fi
@@ -73,12 +93,21 @@ cp "${REPO_ROOT}/deploy/systemd/ai-gov-adk.service" "${SYSTEMD_USER_DIR}/"
 loginctl enable-linger "${USER}" || echo "WARNING: loginctl enable-linger failed; run with sudo if needed."
 systemctl --user daemon-reload
 systemctl --user enable --now ai-gov-opa.service ai-gov-litellm.service ai-gov-adk.service
+if [ "${ENABLE_WAVE1}" = "--wave1" ]; then
+  cp "${REPO_ROOT}/deploy/systemd/ai-gov-nemo.service" "${SYSTEMD_USER_DIR}/"
+  systemctl --user daemon-reload
+  systemctl --user enable --now ai-gov-nemo.service
+fi
 
 echo "[6/7] Checking OPA policy syntax..."
 /usr/local/bin/opa check "${AI_GOV_CONFIG_DIR}/policies"
 
 echo "[7/7] Verifying workstation resource guardrails (MemoryMax=2G & 0 MiB VRAM)..."
-for unit in ai-gov-opa.service ai-gov-litellm.service ai-gov-adk.service; do
+UNITS="ai-gov-opa.service ai-gov-litellm.service ai-gov-adk.service"
+if [ "${ENABLE_WAVE1}" = "--wave1" ]; then
+  UNITS="${UNITS} ai-gov-nemo.service"
+fi
+for unit in ${UNITS}; do
   mem_max="$(systemctl --user show "${unit}" -p MemoryMax --value)"
   echo "  ${unit}: MemoryMax=${mem_max} (expected 2147483648)"
 done

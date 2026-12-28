@@ -23,6 +23,13 @@ def _default_repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class SpendThresholds:
     """Ordered progressive per-task spend thresholds (USD).
@@ -105,6 +112,28 @@ class Settings:
         default_factory=lambda: os.getenv("AI_GOV_DOWNSHIFT_MODEL", "downshift-local")
     )
 
+    # Phase 2 Wave 1 feature toggles (default False for Windows/Phase 1 parity;
+    # set True in Ubuntu Wave 1 profile).
+    enable_nemo_guardrails: bool = field(
+        default_factory=lambda: _env_bool("ENABLE_NEMO_GUARDRAILS", False)
+    )
+    enable_headroom: bool = field(default_factory=lambda: _env_bool("ENABLE_HEADROOM", False))
+    enable_context_mode: bool = field(
+        default_factory=lambda: _env_bool("ENABLE_CONTEXT_MODE", False)
+    )
+    nemo_base_url: str = field(
+        default_factory=lambda: os.getenv("NEMO_BASE_URL", "http://127.0.0.1:8081").rstrip("/")
+    )
+    nemo_timeout_seconds: float = field(
+        default_factory=lambda: float(os.getenv("NEMO_TIMEOUT_SECONDS", "3.0"))
+    )
+    headroom_max_chars: int = field(
+        default_factory=lambda: int(os.getenv("HEADROOM_MAX_CHARS", "4000"))
+    )
+    context_mode_threshold_chars: int = field(
+        default_factory=lambda: int(os.getenv("CONTEXT_MODE_THRESHOLD_CHARS", "2000"))
+    )
+
     # FinOps policy objects
     spend_thresholds: SpendThresholds = field(default_factory=SpendThresholds)
     local_token_rates: TokenRates = field(default_factory=TokenRates)
@@ -116,6 +145,10 @@ class Settings:
     @property
     def memory_db_path(self) -> Path:
         return self.data_dir / "memory.db"
+
+    @property
+    def context_fts_db_path(self) -> Path:
+        return self.data_dir / "context_fts.db"
 
     @property
     def audit_log_path(self) -> Path:
