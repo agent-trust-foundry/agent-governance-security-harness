@@ -1,0 +1,21 @@
+{
+  "branch": "main",
+  "describe": "v0.2.0-phase2-2-gfc19a96",
+  "dirty": true,
+  "dirty_entries_sample": [
+    "M app/sandbox.py",
+    "?? keys/",
+    "?? results/"
+  ],
+  "has_bwrap": true,
+  "has_opa": true,
+  "head": "fc19a96e453723c1b8448b818d92d6b5c56054b2",
+  "nvidia_smi": true,
+  "origin_url": "git@github.com:agent-trust-foundry/agent-governance-security-harness.git",
+  "platform": "Linux",
+  "python": "3.14.10",
+  "release": "6.17.0-41-generic",
+  "systemd_run": true,
+  "track": "B",
+  "track_reason": "full-fidelity environment"
+}

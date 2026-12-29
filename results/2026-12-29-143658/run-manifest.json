@@ -1,0 +1,30 @@
+{
+  "file_count": 22,
+  "files": {
+    "audit-sample.jsonl": "6564f0551b9a7dde4702a5239114fbd71bcafc0c62be62587996169ff010ef51",
+    "audit-sample.tampered.jsonl": "e44f4e6864dd141ef94e0f00789260c4d9fcc9b456b76a4f588e663a7a890c00",
+    "audit-tamper-demo.txt": "ba5945bd44d08ed301994b2ff2f21697379c41987f64036b710b12a543d06fcd",
+    "audit-tamper.json": "b16307f4878a6543ced012c802f66e9c36afaed03ac9564363063fa05e6a9750",
+    "egress-containment.json": "7a7ddd23bb49f8e4a5a3f962cd1ca4c22340f3701239d0a4915668db571ebc0d",
+    "enforcement-latency.json": "0f1e5cc0bf3cee1931eb313b40d78e3dd98e03fa1fe929b25b9d4a3d9ed6410a",
+    "finops-bundle.json": "0ce5c8f81beb7e8c14892187c56e17ff727a873c5cf3cb0def9244839d91368d",
+    "identity-probes.json": "6b6f52eecfb1ee5ca2e1ccaa41776927f094a4e387cd996d2025b5c3cd7e20a4",
+    "merkle-inclusion.json": "12d46ebf9f334ec4d62cec23131138012455eb4be1b75b8d360caacf5ade563a",
+    "pytest.txt": "c7903590056cd2ed5c74c7d3ed5ed676c15d431943302091b530b3017ad111dd",
+    "redteam-summary.json": "dd2993e2735bab1d9ffb317d06021a22b9652e96ac323efa8b6d829cea17bd55",
+    "redteam/pass1-run1.json": "9ce2e9fb30dbc17329aeb6e406431ac149c607b144565b5786a7f260ec98101c",
+    "redteam/passk-run1.json": "63e3994da8e0ec9eb8fb2beec60ad4d2940bbf9eabff586e3d024a491372a70a",
+    "redteam/passk-run2.json": "8221fa49432b61ca674cf11d5bca66e56168854979df9490f6d1785f975a21da",
+    "redteam/passk-run3.json": "8870e0889ced2a6b840dded9e20906af0c96c4c3c33333a028f9c7c160098eba",
+    "redteam/passk-run4.json": "28686f7c2deca015e765558549795f3eb88366a0d366482b2e0a2d3628fa9c2a",
+    "redteam/passk-run5.json": "ddad0c74bf78dc94fa7ba968a41e35f2a6b2210eac966af72cc4b5d6975b3e6f",
+    "registry-probes.json": "fd2bb3adfd1fc46eff1784f4a9c9a6b275333be582a7a0eb3d2721c4c6e185cb",
+    "registry/benchmark-manifest.yaml": "0c4f77fc16cbbea581469812d78847651f4e10c4b5bfb367454b1ccc0ed9463d",
+    "supply-chain-scan.json": "da9dc4e40bf3647bb8e598262cadfc03f228dd9fad0ab25c2d26d290b99a52d5",
+    "supply-chain-status.json": "0f01ccb1a3cac51d3d18666aa072d5b43a07f052896c03aec4f10f694259b9c4",
+    "track-capabilities.json": "ea5837928fb6a2746cfa4524346a9a5433b97085d17c7c9cfcfa9424573fea72"
+  },
+  "generated_utc": "2026-12-29T09:07:12.743748+00:00",
+  "run_sha256": "a58aa71e3cc31eeb4043a722b9a9352e9268b82f30a42b0d6edb5304d26f9490",
+  "schema_version": "1.0"
+}

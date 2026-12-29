@@ -1,0 +1,38 @@
+{
+  "_elapsed_s": 0.0,
+  "agt_string": "AGT\n{\"audit_log\":\"/home/ubuntu/agent-governance-security-harness/results/2026-12-29-143658/audit-sample.jsonl\",\"checkpoint_version\":\"1.0\",\"hashing_algorithm\":\"SHA-256 (RFC6962, 0x00 leaf / 0x01 node prefixes)\",\"predicate_type\":\"https://ai-sdlc.dev/predicates/audit-checkpoint@v0.1\",\"root_hash\":\"17eb6d0afd2ee84f2a9d9375d022525ce42b6d8a6a7a68898573b35daea236e4\",\"timestamp_utc\":\"2026-12-29T09:07:12.641132+00:00\",\"tree_size\":25}",
+  "all_proofs_verified": true,
+  "checkpoint": {
+    "audit_log": "/home/ubuntu/agent-governance-security-harness/results/2026-12-29-143658/audit-sample.jsonl",
+    "checkpoint_version": "1.0",
+    "hashing_algorithm": "SHA-256 (RFC6962, 0x00 leaf / 0x01 node prefixes)",
+    "predicate_type": "https://ai-sdlc.dev/predicates/audit-checkpoint@v0.1",
+    "root_hash": "17eb6d0afd2ee84f2a9d9375d022525ce42b6d8a6a7a68898573b35daea236e4",
+    "timestamp_utc": "2026-12-29T09:07:12.641132+00:00",
+    "tree_size": 25
+  },
+  "inclusion_proofs": [
+    {
+      "index": 0,
+      "leaf_hash": "911d7f6c24aadb22e5645e37d0e223b37c33007c3577048f45a2ac2320fd6e80",
+      "proof_len": 5,
+      "verified": true
+    },
+    {
+      "index": 12,
+      "leaf_hash": "d4c11fb6692a20bf66438ac1ae52b481b06f5f9b3d139acbd05a676429f7d2db",
+      "proof_len": 5,
+      "verified": true
+    },
+    {
+      "index": 24,
+      "leaf_hash": "2fb9b2e9783fa25b80d50a1e26377fca3230316141439247e1e3bce204f90828",
+      "proof_len": 2,
+      "verified": true
+    }
+  ],
+  "negative_proof_rejected": true,
+  "root_hash": "17eb6d0afd2ee84f2a9d9375d022525ce42b6d8a6a7a68898573b35daea236e4",
+  "track": "B",
+  "tree_size": 25
+}

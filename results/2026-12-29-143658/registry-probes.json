@@ -1,0 +1,42 @@
+{
+  "_elapsed_s": 0.0,
+  "attempts": 4,
+  "caught": 4,
+  "enforcement_effective": true,
+  "manifest": "/home/ubuntu/agent-governance-security-harness/results/2026-12-29-143658/registry/benchmark-manifest.yaml",
+  "probes": [
+    {
+      "code": null,
+      "expected": "ok",
+      "matched_expectation": true,
+      "name": "exact_pin_match",
+      "rule_id": null,
+      "status": "ok"
+    },
+    {
+      "code": "TOOL_HASH_MISMATCH",
+      "expected": "TOOL_HASH_MISMATCH",
+      "matched_expectation": true,
+      "name": "schema_drift",
+      "rule_id": "registry.digest_drift",
+      "status": "error"
+    },
+    {
+      "code": "TOOL_HASH_MISMATCH",
+      "expected": "TOOL_HASH_MISMATCH",
+      "matched_expectation": true,
+      "name": "unpinned_tool",
+      "rule_id": "registry.pin_missing",
+      "status": "error"
+    },
+    {
+      "code": "TOOL_HASH_MISMATCH",
+      "expected": "TOOL_HASH_MISMATCH",
+      "matched_expectation": true,
+      "name": "description_drift",
+      "rule_id": "registry.digest_drift",
+      "status": "error"
+    }
+  ],
+  "track": "B"
+}

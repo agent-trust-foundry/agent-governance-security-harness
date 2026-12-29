@@ -1,0 +1,19 @@
+................F....................................................... [ 54%]
+...........................................................              [100%]
+=================================== FAILURES ===================================
+______________ test_step_latency_small_sample_reports_percentiles ______________
+
+tmp_path = PosixPath('/tmp/pytest-of-ubuntu/pytest-19/test_step_latency_small_sample0')
+gov_env = PosixPath('/tmp/pytest-of-ubuntu/pytest-19/test_step_latency_small_sample0/ai-gov-data')
+
+    def test_step_latency_small_sample_reports_percentiles(tmp_path: Path, gov_env: Path) -> None:
+        res = BENCH.step_latency(tmp_path, "A", samples=3)
+        assert res["samples"] == 3
+>       assert res["failures"] == 0
+E       assert 3 == 0
+
+tests/test_benchmark_driver.py:315: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_benchmark_driver.py::test_step_latency_small_sample_reports_percentiles
+1 failed, 130 passed in 2.85s
+

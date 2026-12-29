@@ -1,0 +1,26 @@
+{
+  "_elapsed_s": 3.7,
+  "backend": "linux_bwrap",
+  "caveat": "linux_bwrap backend: namespaces + default-deny network active.",
+  "command": [
+    "/home/ubuntu/.venvs/adk-core/bin/python",
+    "-c",
+    "pass"
+  ],
+  "failures": 0,
+  "kernel_isolation": true,
+  "kernel_latency_p50_ms": null,
+  "kernel_latency_p95_ms": null,
+  "samples": 200,
+  "sandbox_duration_ms": {
+    "max": 22.0,
+    "p50": 18.3,
+    "p95": 20.2
+  },
+  "track": "B",
+  "wall_clock_ms": {
+    "max": 22.001659992383793,
+    "p50": 18.27461298671551,
+    "p95": 20.233925024513155
+  }
+}

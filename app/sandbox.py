@@ -376,8 +376,29 @@ class OpenShellExecutor:
         wrapped = [str(bubblewrap.get("binary", "bwrap"))]
         flags = bubblewrap.get("namespace_flags") or ["--unshare-all", "--die-with-parent"]
         wrapped += [str(f) for f in flags]
-        for ro in bubblewrap.get("ro_bind", []) or []:
-            wrapped += ["--ro-bind", str(ro), str(ro)]
+        ro_binds = [str(ro) for ro in (bubblewrap.get("ro_bind", []) or [])]
+        exe_path = Path(argv[0])
+        if exe_path.is_absolute():
+            candidates: list[Path] = []
+            curr = exe_path
+            for _ in range(10):
+                candidates.append(curr.parent.parent)
+                if not curr.is_symlink():
+                    break
+                target = Path(os.readlink(curr))
+                curr = target if target.is_absolute() else (curr.parent / target)
+            candidates.append(exe_path.resolve().parent.parent)
+            for candidate in candidates:
+                c_str = str(candidate)
+                if (
+                    c_str != "/"
+                    and candidate.exists()
+                    and not any(c_str == b or c_str.startswith(b.rstrip("/") + "/") for b in ro_binds)
+                    and c_str not in ro_binds
+                ):
+                    ro_binds.append(c_str)
+        for ro in ro_binds:
+            wrapped += ["--ro-bind", ro, ro]
         for tmp in bubblewrap.get("tmpfs", []) or []:
             wrapped += ["--tmpfs", str(tmp)]
         wrapped += ["--proc", "/proc", "--dev", "/dev"]

@@ -1,0 +1,23 @@
+{
+  "_elapsed_s": 1.3,
+  "budget_escalation_refused": {
+    "error": "child_budget_usd (2.5) exceeds parent max_budget_usd (1.0).",
+    "refused": true
+  },
+  "caveat": "LocalEd25519 identity provider (dev trust domain). Track B re-runs against SpireWorkloadIdentityProvider for real SPIFFE/SPIRE SVIDs.",
+  "configured_ttl_seconds": 900,
+  "depth_4_error": "Delegation depth 4 exceeds max_depth 3.",
+  "depth_4_refused": true,
+  "depth_attenuated_ok": 3,
+  "enforcement_effective": true,
+  "expired_svid_error": "Invalid or expired JWT-SVID: Signature has expired",
+  "expired_svid_rejected": true,
+  "max_depth": 3,
+  "svid_lifetime_seconds": 899.6,
+  "svid_verify_ok": true,
+  "tool_widening_refused": {
+    "error": "Cannot widen allowed_tools beyond parent scope; unauthorized: ['bench.tool.z']",
+    "refused": true
+  },
+  "track": "B"
+}

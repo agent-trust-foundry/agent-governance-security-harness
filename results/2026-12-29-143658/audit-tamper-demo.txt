@@ -1,0 +1,3 @@
+# audit tamper demo (2026-12-29-143658, 2026-12-29T09:07:12.639633+00:00)
+valid:    (True, 25, None)
+tampered: (False, 1, Line 2: entry_hash mismatch at seq=1)
