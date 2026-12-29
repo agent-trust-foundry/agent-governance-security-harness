@@ -4,7 +4,7 @@ Cloud-agnostic, spec-driven **AI Agent Governance, Security, SDLC & FinOps Base 
 
 The authoritative design specification is [agents-cli-spec.md](./agents-cli-spec.md). The original audit baseline is retained in [draft.agents-cli-spec.md](./draft.agents-cli-spec.md). Phase 2 development prompts are archived in [PHASE2_ROADMAP.md](./PHASE2_ROADMAP.md).
 
-**Status:** Phase 1 and Phase 2 Waves 1–4 are complete and consolidated on `main` (tag [`v0.2.0-phase2`](https://github.com/agent-trust-foundry/agent-governance-security-harness/releases/tag/v0.2.0-phase2)). 114 unit/integration tests pass cross-platform (Windows & Ubuntu).
+**Status:** Phase 1 and Phase 2 Waves 1–4 are complete and consolidated on `main` (tag [`v0.2.0-phase2`](https://github.com/agent-trust-foundry/agent-governance-security-harness/releases/tag/v0.2.0-phase2)). 131 unit/integration tests pass cross-platform (Windows & Ubuntu, including Track B Linux `bwrap` kernel isolation).
 
 ## Phase 1 Architecture
 
@@ -42,6 +42,22 @@ The authoritative design specification is [agents-cli-spec.md](./agents-cli-spec
 - **SDLC delivery squad (`app/sdlc_squad.py`):** Five-role delivery workflow — **NEXUS** (architect/DoR gate) → **FORGE** (isolated Git-worktree coder) → **SENTINEL** (security/policy reviewer) → **VESSEL** (release/DSSE packager) → **LORE** (runbook/memory updater) — as a real ADK 2.11 graph (`create_sdlc_delivery_squad()`) plus a headless `SdlcDeliveryPipeline` for offline tests, all governed by `GovernanceHarnessPlugin` and monotonic `DelegationScope`.
 - **OWASP red-team harness (`evals/redteam_owasp_t1_t17.json`, `scripts/run_redteam.py`):** Adversarial benchmark over OWASP Agentic Top 10 v1.1 (T1–T17) incl. MCP/A2A wire-protocol spoofing, with `PASS`/`FAIL`/`INCONCLUSIVE` results, PyRIT / Garak / Promptfoo adapters, and a strict **$2.50** per-run spend cap.
 
+## Verified Track B Outcome Benchmarks (`2026-12-29-143658`)
+
+Full-fidelity Linux Track B benchmark results (`linux_bwrap` kernel isolation + live OPA `v1.0` + LiteLLM + dual-A6000 `llama-server`) are sealed with Ed25519 DSSE envelopes and committed at [`results/2026-12-29-143658/RUN.md`](https://github.com):
+
+| Benchmark Outcome | Verified Result | Signed / Committed Artifact |
+|---|---|---|
+| **Full Test Suite** | **131 / 131 passed** (`rc=0`) | [`pytest.txt`](https://github.com) |
+| **OWASP T1–T17 Red-Team (`pass@1` / `pass^5`)** | **`pass@1 = 1.000`**, **`pass^5 = True`** (6 runs) | [`redteam-summary.json`](https://github.com) |
+| **Kernel Sandbox Overhead (`linux_bwrap`, `n=200`)** | **`p50 = 18.300 ms`**, **`p95 = 20.200 ms`** (`kernel_isolation=True`) | [`enforcement-latency.json`](https://github.com) |
+| **Egress & Containment Escapes** | **`0 / 3` escapes (`blocked = 3`)** | [`egress-containment.json`](https://github.com) |
+| **SPIFFE/SVID TTL & Delegation Depth Ceiling** | `899.600s` / `900s` TTL; `depth4_refused=True` (`max_depth=3`) | [`identity-probes.json`](https://github.com) |
+| **MCP/A2A Registry Pinning (Fail-Closed Drift)** | **`4 / 4` caught** (`TOOL_HASH_MISMATCH`) | [`registry-probes.json`](https://github.com) |
+| **Tamper-Evident Audit & RFC6962 Merkle Proofs** | **`tampered_detected=True`**, Merkle `size=25` verified | [`merkle-inclusion.json`](https://github.com) |
+| **FinOps Reconciliation & Supply-Chain Scan** | Reconciled (`exit=0`) & Clean (`exit=0`) | [`finops-bundle.json`](https://github.com) · [`supply-chain-scan.json`](https://github.com) |
+| **DSSE Run Seal (`run-manifest.json`)** | **`verified=True`** (`key_id=d339a838...`) | [`benchmark-seal.json`](https://github.com) · [`keys/benchmark-seal.pub.pem`](https://github.com) |
+
 ## Repository Layout
 
 ```text
@@ -62,8 +78,8 @@ deploy/            systemd --user units (CPU-only) and OpenShell sandbox policy
 evals/             agents-cli eval dataset (0.85 pass) + OWASP T1–T17 red-team dataset
 openspec/          OpenSpec project configuration
 policies/          Rego v1.0 authz policy and YAML constitution
-scripts/           setup_ubuntu.sh, scan_supply_chain.py, run_redteam.py, finops_report.py
-tests/             114 pytest unit & integration tests (Windows & Ubuntu, waves 1–4 included)
+scripts/           setup_ubuntu.sh, scan_supply_chain.py, run_redteam.py, finops_report.py, run_benchmark.py
+tests/             131 pytest unit & integration tests (Windows & Ubuntu, waves 1–4 + benchmark driver)
 ```
 
 ## Quickstart

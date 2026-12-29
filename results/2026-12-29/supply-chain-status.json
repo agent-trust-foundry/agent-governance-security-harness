@@ -1,8 +1,0 @@
-{
-  "_elapsed_s": 0.0,
-  "exit_code": 0,
-  "high_or_blocking_findings": false,
-  "json_artifact": "/home/ubuntu/agent-governance-security-harness/results/2026-12-29/supply-chain-scan.json",
-  "status": "clean",
-  "track": "B"
-}
